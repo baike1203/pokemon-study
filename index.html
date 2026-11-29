@@ -3237,7 +3237,7 @@ function clearStoredToken(){
   try { if (window.PokeBridge && window.PokeBridge.saveToken) window.PokeBridge.saveToken(""); } catch(e){}
 }
 function cloudLoggedIn(){ return !!getStoredToken(); }
-const APP_VERSION = "v3.55.3";  // 改版时同步更新此值，家长设置面板底部显示，便于确认线上版本
+const APP_VERSION = "v3.56.0";  // 改版时同步更新此值，家长设置面板底部显示，便于确认线上版本
 /* v3.50.7：整数构建号，是 APK versionCode 的唯一真相源（build.gradle 从这里读）。
    规则：只有「原生代码 / manifest / 资源」变了才 +1；纯网页改动不要动它，
    否则会误报「有新版本」，让孩子白下一次 APK。 */
@@ -5529,13 +5529,60 @@ const YW_MINUS_STROKE = [
   { q:"「天」减一笔变成什么字？", opts:["大","太","人","夫"], answer:"大" },
   { q:"「田」减一笔变成什么字？", opts:["日","目","由","甲"], answer:"日" }
 ];
+/* v3.56.0：题型③ 看图选正确音节词 / 题型⑤ 音节词分类（文具·水果）
+   正确项取教材标准读音；错误项只改一个教学点（标调位置 / 前后鼻音 / 平翘舌 / ie-ei），
+   不造假音节、不制造双重正确答案。emoji 与题目一一对应，避免同场混淆。 */
+const YW_SYLLABLE_CHOICE = [
+  { emoji:"🏀", word:"篮球", right:"lán qiú",   wrong:"lán quí",   why:"iu 并列标在后：qiú" },
+  { emoji:"☀️", word:"阳光", right:"yáng guāng", wrong:"yáng guān", why:"光是后鼻音 guāng" },
+  { emoji:"👟", word:"鞋子", right:"xié zi",    wrong:"xéi zi",    why:"鞋读 xié，声调标在 e 上" },
+  { emoji:"🍎", word:"苹果", right:"píng guǒ",  wrong:"pín guǒ",   why:"苹是后鼻音 píng" },
+  { emoji:"💧", word:"河水", right:"hé shuǐ",   wrong:"hé shǔi",   why:"ui 并列标在后：shuǐ" },
+  { emoji:"🔥", word:"火车", right:"huǒ chē",   wrong:"huǒ cē",    why:"车是翘舌音 chē" },
+  { emoji:"🚗", word:"汽车", right:"qì chē",    wrong:"qì cē",     why:"车是翘舌音 chē" },
+  { emoji:"🌸", word:"红花", right:"hóng huā",  wrong:"hóng hūa",  why:"ua 的声调标在 a 上：huā" },
+  { emoji:"🍵", word:"茶水", right:"chá shuǐ",  wrong:"cá shuǐ",   why:"茶是翘舌音 chá" },
+  { emoji:"🌳", word:"大树", right:"dà shù",    wrong:"dà sù",     why:"树是翘舌音 shù" }
+];
+const YW_WORD_CATEGORY = [
+  { emoji:"🍎", word:"苹果", py:"píng guǒ", cat:"水果" },
+  { emoji:"🍌", word:"香蕉", py:"xiāng jiāo", cat:"水果" },
+  { emoji:"🍉", word:"西瓜", py:"xī guā", cat:"水果" },
+  { emoji:"🍓", word:"草莓", py:"cǎo méi", cat:"水果" },
+  { emoji:"🥭", word:"芒果", py:"máng guǒ", cat:"水果" },
+  { emoji:"🍑", word:"桃子", py:"táo zi", cat:"水果" },
+  { emoji:"✏️", word:"铅笔", py:"qiān bǐ", cat:"文具" },
+  { emoji:"🧽", word:"橡皮", py:"xiàng pí", cat:"文具" },
+  { emoji:"📒", word:"笔记本", py:"bǐ jì běn", cat:"文具" },
+  { emoji:"📏", word:"尺子", py:"chǐ zi", cat:"文具" },
+  { emoji:"🎒", word:"书包", py:"shū bāo", cat:"文具" },
+  { emoji:"🖊️", word:"钢笔", py:"gāng bǐ", cat:"文具" }
+];
+function makeSyllableChoiceQ(){
+  const o = pick(YW_SYLLABLE_CHOICE,1)[0];
+  return { id:"ywsc"+Math.random().toString(36).slice(2,7),
+    prompt:`<div style="text-align:center;font-size:52px;line-height:1.25;margin:2px 0">${o.emoji}</div><div style="text-align:center;font-size:24px">哪个音节词正确？</div>`,
+    sub:"听一听，选出正确的音节词", speakText:o.word,
+    options:shuffle([o.right,o.wrong]), answer:o.right,
+    explain:`${o.word}读 ${o.right}。${o.why}。` };
+}
+function makeWordCategoryQ(){
+  const o = pick(YW_WORD_CATEGORY,1)[0];
+  return { id:"ywcat"+Math.random().toString(36).slice(2,7),
+    prompt:`<div style="text-align:center;font-size:52px;line-height:1.25;margin:2px 0">${o.emoji}</div><div style="text-align:center;font-size:26px">${o.py}</div>`,
+    sub:"它属于哪一类？", speakText:o.word,
+    options:shuffle(["水果","文具"]), answer:o.cat,
+    explain:`${o.word}（${o.py}）属于${o.cat}。` };
+}
 /* v3.52.0：与数学同构 —— 出题（10 题）与弹窗分离，供道馆挑战复用 */
 function buildChineseQs(n = 10){
-  /* v3.54.5：M7/M8 在所有场次出现。12 题场旧 5 类各 2=10 +2 新=12；
-     日常 10 题场旧 5 类 2/2/2/1/1=8 +2 新=10。 */
+  /* v3.56.0：题型③（看音节词二选一）/⑤（文具水果分类）上线，与 M7/M8 一起在所有场次出现。
+     12 题场：旧5类 2/2/2/1/1=8 + 新4题型各1=4 → 12；
+     10 题场：旧5类 2/1/1/1/1=6 + 新4题型各1=4 → 10。总题数不变。 */
   const withNew = true;
-  const extra = Math.max(0, n - (n >= 12 ? 12 : 10));
-  const cnt = i => 2 + (i < extra ? 1 : 0) - (n < 12 && i >= 3 ? 1 : 0);
+  const extra = Math.max(0, n - 12);
+  const base = n >= 12 ? [2,2,2,1,1] : [2,1,1,1,1];
+  const cnt = i => base[i] + (i < extra ? 1 : 0);
   const qs = [];
   const usedPrompt = new Set();
   /* v3.51.5：同一场内题干去重。原来「音节分类」两次 pick 可能抽到同一个音节，
@@ -5588,8 +5635,10 @@ function buildChineseQs(n = 10){
       q = { id:"ywd"+k, prompt:o.q, sub:"减一笔", options:shuffle([...o.opts]), answer:o.answer };
     } while(!addQ(q));
   }
-  /* v3.54.5：语文新题型 M7 音节分解（无小字提示）/ M8 字母排序——所有场次 */
-  if (withNew){ qs.push(makeSplitQ()); qs.push(makeLetterOrderQ()); }
+  /* v3.56.0：四个新题型——M7 音节分解 / M8 字母顺序 / ③ 看音节词二选一 / ⑤ 文具水果分类，所有场次 */
+  if (withNew){
+    qs.push(makeSplitQ(), makeLetterOrderQ(), makeSyllableChoiceQ(), makeWordCategoryQ());
+  }
   shuffle(qs);
   return qs;
 }
@@ -5712,7 +5761,7 @@ function buildG1ExamQs(n = 10){
 }
 /* ===== P0 一年级题型（从 four-eq-preview.html 并入 v3.54.4）=====
    M1一图四式/M2大括号列式/M4连加连减/M6补画凑数 → 数学 g1exam；
-   M7音节分解(无小字提示)/M8字母排序 → 语文。能输入优先，不用 ABCD。 */
+   M7音节分解(无小字提示)/M8字母排序/③看音节词二选一/⑤文具水果分类 → 语文。能输入优先，不用 ABCD。 */
 function makeFourEqQ(a, b){
   const t = a + b;
   return {
