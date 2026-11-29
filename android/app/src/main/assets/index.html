@@ -3240,7 +3240,7 @@ function clearStoredToken(){
   try { if (window.PokeBridge && window.PokeBridge.saveToken) window.PokeBridge.saveToken(""); } catch(e){}
 }
 function cloudLoggedIn(){ return !!getStoredToken(); }
-const APP_VERSION = "v3.56.2";  // 改版时同步更新此值，家长设置面板底部显示，便于确认线上版本
+const APP_VERSION = "v3.56.3";  // 改版时同步更新此值，家长设置面板底部显示，便于确认线上版本
 /* v3.50.7：整数构建号，是 APK versionCode 的唯一真相源（build.gradle 从这里读）。
    规则：只有「原生代码 / manifest / 资源」变了才 +1；纯网页改动不要动它，
    否则会误报「有新版本」，让孩子白下一次 APK。 */
@@ -4875,8 +4875,7 @@ function makeListenSylQ(i){
   else { const rest = diffYm.filter(p => !wrongs.includes(sm + p[0])); if (rest.length) add(sm + pick(rest,1)[0][0]); }
   /* 兜底：随机补足到 3 个干扰项 */
   let g=0; while (wrongs.length<3 && g++<400){ const s2=pick(sms,1)[0]; add(s2 + pick(SYLLABLES[s2],1)[0][0]); }
-  return { id:"ps"+i, prompt:"🎧 听一听", promptClass:"small", sub:"这个字怎么拼？选出它的音节",
-    speakText:chr, speakOnShow:true, reveal:chr, options:shuffle([ans,...wrongs]), answer:ans };
+  return { id:"ps"+i, prompt:"🎧 听一听", promptClass:"small", speakText:chr, speakOnShow:true, reveal:chr, options:shuffle([ans,...wrongs]), answer:ans };
 }
 /* 题型②：三拼听辨 —— 同样只播放示范字，不给拼读线索。
    干扰项按三拼音节的典型错误优先级取：声母错 / 韵母错 / 丢介母 / 声调错。 */
@@ -4899,14 +4898,13 @@ function makeTriQ(i){
   /* ⑤ 兜底一档：至少共享韵母基或介母的三拼音节（nián → qián），别拿八竿子打不着的凑数 */
   shuffle(TRI_SYLLABLES.filter(t => t[3]!==syl && (stripTone(t[2])===base || t[1]===med))).forEach(t => add(t[3]));
   let g=0; while (wrongs.length<3 && g++<400) add(pick(TRI_SYLLABLES,1)[0][3]);
-  return { id:"pt"+i, prompt:"🎧 听一听", promptClass:"small", sub:"三拼音节，选出正确的音节",
-    speakText:chr, speakOnShow:true, reveal:chr, options:shuffle([syl,...wrongs]), answer:syl };
+  return { id:"pt"+i, prompt:"🎧 听一听", promptClass:"small", speakText:chr, speakOnShow:true, reveal:chr, options:shuffle([syl,...wrongs]), answer:syl };
 }
 /* 题型③：四声辨析 —— 同一音节四个声调，听音选调（选项固定按一声到四声排列，便于孩子找规律） */
 function makeToneQ(i){
   const quad = pick(TONE_QUADS,1)[0];
   const [syl, chr] = pick(quad,1)[0];
-  return { id:"pd"+i, prompt:chr, sub:"听一听，这个字是第几声？", speakText:chr, speakOnShow:true,
+  return { id:"pd"+i, prompt:chr, speakText:chr, speakOnShow:true,
     options:quad.map(q=>q[0]), answer:syl };
 }
 
@@ -4929,7 +4927,7 @@ const PY_SPELL_TWO  = PY_SPELL_BANK.filter(x => !x.tri);
 const PY_SPELL_TRI  = PY_SPELL_BANK.filter(x =>  x.tri);
 function makeSpellWriteQ(i, tri){
   const x = pick(tri ? PY_SPELL_TRI : PY_SPELL_TWO, 1)[0];
-  return { id:"pw"+i, prompt:x.chr, sub:"用拼音键盘拼出它的音节", speakText:x.chr, speakOnShow:true,
+  return { id:"pw"+i, prompt:x.chr, speakText:x.chr, speakOnShow:true,
     answerMode:"spell", answer:pyNormalize(x.syl) };
 }
 /* 完成弹窗：两种玩法共用 */
@@ -4958,7 +4956,7 @@ function pinyinStart(){
     } else {
       const h = pick(HANZI,1)[0];                            // [zi, py, word]
       const wrongs = pick(HANZI.filter(x=>x[1]!==h[1]),3).map(x=>x[1]);
-      return { id:"ph"+i, prompt:h[0], sub:`（${h[2]}）这个字的拼音是？`, speakText:h[0], speakOnShow:true, options:shuffle([h[1],...wrongs]), answer:h[1] };
+      return { id:"ph"+i, prompt:h[0], sub:`（${h[2]}）`, speakText:h[0], speakOnShow:true, options:shuffle([h[1],...wrongs]), answer:h[1] };
     }
   });
   runQuiz({ title:"🔤 拼音乐园", color:"#F45E85", questions, moduleKey:"pinyin", onFinish:pinyinFinishDialog });
@@ -5570,7 +5568,7 @@ function makeSyllableChoiceQ(){
   const o = pick(YW_SYLLABLE_CHOICE,1)[0];
   return { id:"ywsc"+Math.random().toString(36).slice(2,7),
     prompt:`<div style="text-align:center;font-size:52px;line-height:1.25;margin:2px 0">${o.emoji}</div><div style="text-align:center;font-size:24px">哪个音节词正确？</div>`,
-    sub:"听一听，选出正确的音节词", speakText:o.word,
+    speakText:o.word,
     options:shuffle([o.right,o.wrong]), answer:o.right,
     explain:`${o.word}读 ${o.right}。${o.why}。` };
 }
@@ -5578,7 +5576,7 @@ function makeWordCategoryQ(){
   const o = pick(YW_WORD_CATEGORY,1)[0];
   return { id:"ywcat"+Math.random().toString(36).slice(2,7),
     prompt:`<div style="text-align:center;font-size:52px;line-height:1.25;margin:2px 0">${o.emoji}</div><div style="text-align:center;font-size:26px">${o.py}</div>`,
-    sub:"它属于哪一类？", speakText:o.word,
+    speakText:o.word,
     options:shuffle(["水果","文具"]), answer:o.cat,
     explain:`${o.word}（${o.py}）属于${o.cat}。` };
 }
@@ -5614,7 +5612,7 @@ function buildChineseQs(n = 10){
     let q;
     do {
       const o = pick(YW_SM_CONFUSE,1)[0];
-      q = { id:"yws"+k, prompt:`哪个是「${o.ch}」的声母？`, sub:"听一听，选声母", speakText:o.ch,
+      q = { id:"yws"+k, prompt:`哪个是「${o.ch}」的声母？`, speakText:o.ch,
         options:shuffle([...o.opts]), answer:o.answer };
     } while(!addQ(q));
   }
@@ -5623,7 +5621,7 @@ function buildChineseQs(n = 10){
     let q;
     do {
       const o = pick(YW_YM_CONFUSE,1)[0];
-      q = { id:"ywm"+k, prompt:`哪个是「${o.ch}」的韵母？`, sub:"听一听，选韵母", speakText:o.ch,
+      q = { id:"ywm"+k, prompt:`哪个是「${o.ch}」的韵母？`, speakText:o.ch,
         options:shuffle([...o.opts]), answer:o.answer };
     } while(!addQ(q));
   }
@@ -5632,7 +5630,7 @@ function buildChineseQs(n = 10){
     let q;
     do {
       const o = pick(YW_IDIOMS,1)[0];
-      q = { id:"ywi"+k, prompt:o.q, sub:"选一个字，组成四字词语", options:shuffle([...o.opts]), answer:o.answer };
+      q = { id:"ywi"+k, prompt:o.q, options:shuffle([...o.opts]), answer:o.answer };
     } while(!addQ(q));
   }
   /* ⑤ 减一笔 2 题：减一笔的结果唯一，避免「加一笔」多解争议 */
@@ -5640,7 +5638,7 @@ function buildChineseQs(n = 10){
     let q;
     do {
       const o = pick(YW_MINUS_STROKE,1)[0];
-      q = { id:"ywd"+k, prompt:o.q, sub:"减一笔", options:shuffle([...o.opts]), answer:o.answer };
+      q = { id:"ywd"+k, prompt:o.q, options:shuffle([...o.opts]), answer:o.answer };
     } while(!addQ(q));
   }
   /* v3.56.0：四个新题型——M7 音节分解 / M8 字母顺序 / ③ 看音节词二选一 / ⑤ 文具水果分类，所有场次 */
@@ -5696,7 +5694,7 @@ function makeShapeCountQ(i){
   shuffle(cells);
   const fig = `<div class="shape-fig">${cells.map(k=>shapeSvg(k)).join("")}</div>`;
   return { id:"ex_g"+i, prompt:`${fig}<div class="shape-q">图中有几个${two[target].name}？</div>`,
-    promptClass:"shape", sub:"立体图形：一种一种分开数", answerMode:"input", answer:counts[target],
+    promptClass:"shape", answerMode:"input", answer:counts[target],
     explain:`图里有 ${counts[0]} 个${two[0].name}、${counts[1]} 个${two[1].name}，所以${two[target].name}有 ${counts[target]} 个。` };
 }
 /* v3.52.0：出题与弹窗分离 —— 本函数只负责「造 10 道题」并返回，供数学模块与道馆挑战共用 */
@@ -5720,7 +5718,7 @@ function buildG1ExamQs(n = 10){
     let q;
     do {
       const ones = rnd(1,9), n = 10 + ones;
-      q = { id:"ex_a"+k, prompt:`1 个十和 ${ones} 个一合起来是几？`, sub:"数的组成", answerMode:"input", answer:n };
+      q = { id:"ex_a"+k, prompt:`1 个十和 ${ones} 个一合起来是几？`, answerMode:"input", answer:n };
     } while(!addQ(q));
   }
   /* ② 算式比大小（三选一，不用数字键盘） */
@@ -5729,7 +5727,7 @@ function buildG1ExamQs(n = 10){
     do {
       const a=rnd(2,9), b=rnd(2,9), c=rnd(2,9), d=rnd(2,9);
       const L=a+b, R=c+d, ans = L>R?">" : L<R?"<" : "=";
-      q = { id:"ex_b"+k, prompt:`${a} + ${b}　○　${c} + ${d}`, sub:"比大小：选 >、< 或 =", options:[">","<","="], answer:ans };
+      q = { id:"ex_b"+k, prompt:`${a} + ${b}　○　${c} + ${d}`, options:[">","<","="], answer:ans };
     } while(!addQ(q));
   }
   /* ③ 括号填数：日常 2 题，12 题场 1 题（让位给新题型） */
@@ -5737,14 +5735,14 @@ function buildG1ExamQs(n = 10){
     let q;
     do {
       const total = rnd(6,10), part = rnd(1,total-1);
-      q = { id:"ex_c"+k, prompt:`（  ）+ ${part} = ${total}`, sub:"括号里填几", answerMode:"input", answer:total-part };
+      q = { id:"ex_c"+k, prompt:`（  ）+ ${part} = ${total}`, answerMode:"input", answer:total-part };
     } while(!addQ(q));
   }
   /* ④ 找规律 1 题：控制末项 ≤ 20，一年级上范围（让位给图形计数） */
   {
     const step = rnd(1,4), start = rnd(1,3);
     const seq = [start, start+step, start+2*step, start+3*step];
-    questions.push({ id:"ex_d0", prompt:`${seq.join("，")}，（  ）`, sub:"找规律填下一个数", answerMode:"input", answer:start+4*step });
+    questions.push({ id:"ex_d0", prompt:`${seq.join("，")}，（  ）`, answerMode:"input", answer:start+4*step });
   }
   /* ⑤⑥⑦ 12 题场保留排队+图形；日常 10 题场三者轮换其一，给 4 道新题腾名额 */
   const dailyPick = daily ? pick([0,1,2],1)[0] : -1;
@@ -5755,7 +5753,7 @@ function buildG1ExamQs(n = 10){
   if (!daily || dailyPick === 1) questions.push(makeShapeCountQ(0));
   if (daily && dailyPick === 2){
     const a=rnd(5,9), b=rnd(11-a,9);
-    questions.push({ id:"ex_f", prompt:`${a} + ${b} = ?`, sub:"进位加法", answerMode:"input", answer:a+b, guide:carryGuideOf(a,b) });
+    questions.push({ id:"ex_f", prompt:`${a} + ${b} = ?`, answerMode:"input", answer:a+b, guide:carryGuideOf(a,b) });
   }
   /* v3.54.5：数学新题型 M1 一图四式 / M2 大括号列式 / M4 连加连减 / M6 补画凑数——所有场次 */
   if (withNew){
@@ -5883,8 +5881,7 @@ function makeLetterOrderQ(){
   const ans=win[gap];
   const bankKey = seg.name==="声母" ? "shengmu" : seg.name==="单韵母" ? "danyunmu" : "fuyunmu";
   return { id:"ex_letter_"+Math.random().toString(36).slice(2,7),
-    prompt:`按${seg.name}顺序填：${shown}`, sub:"点下面字母表里正确的一个",
-    answerMode:"letter", answer:ans,
+    prompt:`按${seg.name}顺序填：${shown}`, answerMode:"letter", answer:ans,
     bank:bankKey,   // 完整字母表，不是 4 个干扰项
     speakText:`按${seg.name}顺序，空格里应该是哪个字母？`,
     explain:`${seg.name}表里，${win.join("、")} 是连着的，空格里是 ${ans}。` };
@@ -5916,7 +5913,7 @@ function buildG1Qs(n = 10){
     let q;
     do {
       const total = rnd(6,10), part = rnd(1,total-1), ans = total - part;
-      q = { id:"g1a"+k, prompt:`（  ）和 ${part} 组成 ${total}`, sub:"数的组成", answerMode:"input", answer:ans };
+      q = { id:"g1a"+k, prompt:`（  ）和 ${part} 组成 ${total}`, answerMode:"input", answer:ans };
     } while(!addQ(q));
   }
   // ② 20 以内进位加法：个位相加满十，如 9 + 6（和恒在 11~18，必有进位）
@@ -5924,7 +5921,7 @@ function buildG1Qs(n = 10){
     let q;
     do {
       const a = rnd(5,9), b = rnd(11-a,9), ans = a + b;
-      q = { id:"g1b"+k, prompt:`${a} + ${b} = ?`, sub:"进位加法", answerMode:"input", answer:ans, guide:carryGuideOf(a,b) };
+      q = { id:"g1b"+k, prompt:`${a} + ${b} = ?`, answerMode:"input", answer:ans, guide:carryGuideOf(a,b) };
     } while(!addQ(q));
   }
   // ③ 20 以内退位减法（3 题）：个位不够减，如 13 − 8（被减数个位恒小于减数，必退位）
@@ -5932,7 +5929,7 @@ function buildG1Qs(n = 10){
     let q;
     do {
       const a = rnd(11,18), ones = a % 10, b = rnd(ones+1,9), ans = a - b;
-      q = { id:"g1c"+k, prompt:`${a} − ${b} = ?`, sub:"退位减法", answerMode:"input", answer:ans, guide:borrowGuideOf(a,b) };
+      q = { id:"g1c"+k, prompt:`${a} − ${b} = ?`, answerMode:"input", answer:ans, guide:borrowGuideOf(a,b) };
     } while(!addQ(q));
   }
   // ④ 凑十法（1 题）：9 + 5 = 10 + （  ），答案是从 5 里分出 1 之后剩下的 4
@@ -5943,7 +5940,7 @@ function buildG1Qs(n = 10){
   // ⑤ 比多少（1 题）
   {
     const a = rnd(11,19), b = rnd(2,9), ans = a - b;
-    questions.push({ id:"g1e", prompt:`小明有 ${a} 颗糖，小红有 ${b} 颗，小明比小红多几颗？`, promptClass:"small", sub:"比多少", answerMode:"input", answer:ans, guide:borrowGuideOf(a,b) });
+    questions.push({ id:"g1e", prompt:`小明有 ${a} 颗糖，小红有 ${b} 颗，小明比小红多几颗？`, promptClass:"small", answerMode:"input", answer:ans, guide:borrowGuideOf(a,b) });
   }
   shuffle(questions);                          // 打乱知识点顺序，避免同类型连排
   return questions;
@@ -6114,14 +6111,14 @@ function buildHanziQ(type, bank, lv, i, forceChar){
        并且彼此也不同音（清/青 都读 qīng，同框等于浪费一个干扰位）。
        喇叭仍会读「妈，妈妈」——那是孩子主动点的求助通道，且听了仍需从 4 个字形里认出目标字，不算白送。 */
     const wrongs = pyDistinctDistractors(c, py, bank, 3);
-    return { id:"h"+i, hanziChar:c, prompt:py, promptClass:"small", sub:"选出正确的汉字", speakText:`${c}，${word}`, speakOnShow:false, options:shuffle([c,...wrongs]), answer:c };
+    return { id:"h"+i, hanziChar:c, prompt:py, promptClass:"small", speakText:`${c}，${word}`, speakOnShow:false, options:shuffle([c,...wrongs]), answer:c };
   }
   if (type==="word"){
     /* 先按词条去重再抽：字库里两字可能共用同一组词（「我」「们」→ 都是「我们」），
        不去重会让选项里出现两条一模一样的词，答案等于直接暴露。 */
     const uniqWords = [...new Set(bank.map(x => x[2]))].filter(w => w !== word);
     const ws = [...new Set(pick(uniqWords, 6))].slice(0,3);
-    return { id:"h"+i, hanziChar:c, prompt:c, sub:"选一个正确的组词", speakText:null, speakOnShow:false, options:shuffle([word,...ws]), answer:word };
+    return { id:"h"+i, hanziChar:c, prompt:c, speakText:null, speakOnShow:false, options:shuffle([word,...ws]), answer:word };
   }
   if (type==="confuse" || type==="fill"){
     /* 换字重抽，两条筛选：
@@ -6149,10 +6146,10 @@ function buildHanziQ(type, bank, lv, i, forceChar){
         let pool = samePy.length ? samePy : bank.map(x => x[0]).filter(x => !used.has(x));
         while (opts.length < 4 && pool.length){ const w = pick(pool,1)[0]; opts.push(w); pool = pool.filter(x => x !== w); }
       }
-      return { id:"h"+i, hanziChar:c2, prompt:"选字填空：" + best.phrase, sub: type==="fill" ? "（根据词语选字）" : "", speakText:word2, speakOnShow:false, options:shuffle(opts), answer:c2 };
+      return { id:"h"+i, hanziChar:c2, prompt:"选字填空：" + best.phrase, speakText:word2, speakOnShow:false, options:shuffle(opts), answer:c2 };
     }
     const wrongs = randomDistractors(c2, bank, 3);
-    return { id:"h"+i, hanziChar:c2, prompt:"选字填空：" + best.phrase, sub: type==="fill" ? "（根据词语选字）" : "", speakText:word2, speakOnShow:false, options:shuffle([c2,...wrongs]), answer:c2 };
+    return { id:"h"+i, hanziChar:c2, prompt:"选字填空：" + best.phrase, speakText:word2, speakOnShow:false, options:shuffle([c2,...wrongs]), answer:c2 };
   }
   if (type==="judge"){
     const grp = confuseGroup(c);
@@ -6886,13 +6883,13 @@ function makeHanziQ(){
      直接 map 出拼音会产生两条一样的选项，答案等于直接暴露。 */
   if(Math.random()<0.5){                       // 看字选拼音：题干就是汉字本身，组词提示不构成泄露
     const w=pick([...new Set(HANZI.filter(h=>h[1]!==py).map(h=>h[1]))],3);
-    return { prompt:zi, sub:`组词：${word}｜它的拼音是哪个？`, speakText:`${zi}，${word}的${zi}`, options:shuffle([py,...w]), answer:py };
+    return { prompt:zi, sub:`组词：${word}`, speakText:`${zi}，${word}的${zi}`, options:shuffle([py,...w]), answer:py };
   }
   /* 看拼音选字：组词必然包含目标字（「妈」→「妈妈」），放进 sub 等于把答案打在屏幕上，去掉。
      干扰项既要排除与答案同音（做/作/坐/座 都读 zuò 时题目无解），彼此也不能同音（清/青 同框浪费选项位）。 */
   const usedPy=new Set([py]), cs=[];
   for (const h of shuffle([...HANZI])){ if(cs.length>=3) break; if(h[0]===zi||usedPy.has(h[1])) continue; usedPy.add(h[1]); cs.push(h[0]); }
-  return { prompt:py, promptClass:"small", sub:"是哪个汉字？", speakText:`${zi}，${word}的${zi}`, options:shuffle([zi,...cs]), answer:zi };
+  return { prompt:py, promptClass:"small", speakText:`${zi}，${word}的${zi}`, options:shuffle([zi,...cs]), answer:zi };
 }
 /* 冒险可出的模块 + 出题函数；并按学习报告正确率计算薄弱模块（正确率最低者优先） */
 function adventurePoolWithRate(){
