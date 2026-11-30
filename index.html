@@ -1448,6 +1448,7 @@ nav{
       <button class="big-btn red" id="testReset" data-page-node-id="z7XxKGGeqCyOHD9Zv78oXZ">🗑 重置所有进度</button>
       <button class="big-btn orange" id="testResetDay" data-page-node-id="oJVVcUNw4k9l21YB5ZQCwU">🔄 重置本日任务</button>
       <button class="big-btn yellow" id="testResetAdv" data-page-node-id="Q80dCaoZyR881RT5RDsMWm">⚔️ 重置今日冒险次数</button>
+      <button class="big-btn" id="testRerollGym" style="background:linear-gradient(180deg,#E4D4FF,#B48CF5);border-color:#8E63E0;color:#3B1F6E">🏛 换今日道馆馆主</button>
       <button class="big-btn" id="testGetAll" style="background:linear-gradient(180deg,#FFE066,#FFC93C);border-color:#E0A800;color:#5a4500" data-page-node-id="PmklEs7xScJEaQWHeOI4oY">🌟 获取当前图鉴所有宝可梦</button>
     </div>
     <!-- ======================================================= -->
@@ -3237,7 +3238,7 @@ function clearStoredToken(){
   try { if (window.PokeBridge && window.PokeBridge.saveToken) window.PokeBridge.saveToken(""); } catch(e){}
 }
 function cloudLoggedIn(){ return !!getStoredToken(); }
-const APP_VERSION = "v3.56.8";  // 改版时同步更新此值，家长设置面板底部显示，便于确认线上版本
+const APP_VERSION = "v3.56.9";  // 改版时同步更新此值，家长设置面板底部显示，便于确认线上版本
 /* v3.50.7：整数构建号，是 APK versionCode 的唯一真相源（build.gradle 从这里读）。
    规则：只有「原生代码 / manifest / 资源」变了才 +1；纯网页改动不要动它，
    否则会误报「有新版本」，让孩子白下一次 APK。 */
@@ -8386,6 +8387,33 @@ $("#testResetAdv").addEventListener("click", ()=>{
   saveState();
   renderHeader(); renderDex();
   toast("已重置今日冒险与道馆次数 ⚔️（今天还能冒险 3 次）");
+});
+/* 测试：重抽今日道馆馆主（闪光宝可梦）。排掉刚换下来这只，尽量换一只新的；
+   道馆次数/通关状态一并清零，换完能立刻再打。池子里只有一只时会抽到同一只。 */
+$("#testRerollGym").addEventListener("click", ()=>{
+  sfx.click();
+  const t = todayStr();
+  const prev = (state.gymDate === t && state.gymBossId) ? state.gymBossId : null;
+  state.gymDate = ""; state.gymBossId = null; state.gymTries = 0; state.gymCleared = false;   // 先清空，保证下面重抽
+  if (prev){
+    const owned = Array.isArray(state.dex) ? state.dex : [];
+    const shin  = Array.isArray(state.shinyDex) ? state.shinyDex : [];
+    const pool  = owned.filter(id => hasShinyArt(id) && !shin.includes(id) && id !== prev);
+    if (pool.length){
+      state.gymDate = t;
+      state.gymBossId = pool[Math.floor(Math.random() * pool.length)];
+    }
+  }
+  const id = state.gymBossId || gymBossOfToday();   // 没换成功就走正常抽签
+  saveState();
+  try { renderGymBtn(); } catch(e){}
+  try { renderHeader(); } catch(e){}
+  if (id){
+    const nm = POKEMON[id-1] || ("No." + id);
+    toast(`道馆馆主已换：✦ ${nm}（${id} 号）`);
+  } else {
+    toast("没有可当馆主的闪光宝可梦，先去收服几只吧");
+  }
 });
 $("#testGetAll").addEventListener("click", ()=>{
   if (!confirm("测试：把【当前图鉴】全部宝可梦加入图鉴？\n（其它图鉴进度保留，精灵球 / 进化进度不变，仅用于测试）")) return;
