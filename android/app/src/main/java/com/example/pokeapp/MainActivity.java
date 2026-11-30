@@ -154,6 +154,22 @@ public class MainActivity extends Activity {
         tlp.topMargin = 30 * unit;
         splash.addView(texts, tlp);
 
+        // v3.56.5：启动页最下方常驻页面网址，方便在别的设备（电脑/手机）打开同一份 App。
+        // 只做展示，不设点击 —— 启动页只停留 1~2 秒，点也点不到；
+        // bottomMargin 留 26dp，避开手势条的边缘热区。
+        TextView splashUrl = new TextView(this);
+        splashUrl.setText("https://pokemon-study.pages.dev/");
+        splashUrl.setTextColor(Color.parseColor("#966F3C"));
+        splashUrl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        splashUrl.setGravity(Gravity.CENTER);
+        splashUrl.setSingleLine(true);
+        RelativeLayout.LayoutParams ulp = new RelativeLayout.LayoutParams(
+                RelativeLayout.LayoutParams.WRAP_CONTENT, RelativeLayout.LayoutParams.WRAP_CONTENT);
+        ulp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        ulp.addRule(RelativeLayout.CENTER_HORIZONTAL);
+        ulp.bottomMargin = 26 * unit;
+        splash.addView(splashUrl, ulp);
+
         FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT);
