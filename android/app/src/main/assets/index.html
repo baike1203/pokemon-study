@@ -3240,7 +3240,7 @@ function clearStoredToken(){
   try { if (window.PokeBridge && window.PokeBridge.saveToken) window.PokeBridge.saveToken(""); } catch(e){}
 }
 function cloudLoggedIn(){ return !!getStoredToken(); }
-const APP_VERSION = "v3.56.5";  // 改版时同步更新此值，家长设置面板底部显示，便于确认线上版本
+const APP_VERSION = "v3.56.6";  // 改版时同步更新此值，家长设置面板底部显示，便于确认线上版本
 /* v3.50.7：整数构建号，是 APK versionCode 的唯一真相源（build.gradle 从这里读）。
    规则：只有「原生代码 / manifest / 资源」变了才 +1；纯网页改动不要动它，
    否则会误报「有新版本」，让孩子白下一次 APK。 */
@@ -5574,7 +5574,7 @@ const YW_WORD_CATEGORY = [
 ];
 function makeSyllableChoiceQ(){
   const o = pick(YW_SYLLABLE_CHOICE,1)[0];
-  return { id:"ywsc"+Math.random().toString(36).slice(2,7),
+  return { id:"ywsc"+Math.random().toString(36).slice(2,7), type:"yw-syllable",
     prompt:`<div style="text-align:center;font-size:52px;line-height:1.25;margin:2px 0">${o.emoji}</div><div style="text-align:center;font-size:24px">哪个音节词正确？</div>`,
     speakText:o.word,
     options:shuffle([o.right,o.wrong]), answer:o.right,
@@ -5582,7 +5582,7 @@ function makeSyllableChoiceQ(){
 }
 function makeWordCategoryQ(){
   const o = pick(YW_WORD_CATEGORY,1)[0];
-  return { id:"ywcat"+Math.random().toString(36).slice(2,7),
+  return { id:"ywcat"+Math.random().toString(36).slice(2,7), type:"yw-wordcat",
     prompt:`<div style="text-align:center;font-size:52px;line-height:1.25;margin:2px 0">${o.emoji}</div><div style="text-align:center;font-size:26px">${o.py}</div>`,
     speakText:o.word,
     options:shuffle(["水果","文具"]), answer:o.cat,
@@ -5590,12 +5590,13 @@ function makeWordCategoryQ(){
 }
 /* v3.52.0：与数学同构 —— 出题（10 题）与弹窗分离，供道馆挑战复用 */
 function buildChineseQs(n = 10){
-  /* v3.56.0：题型③（看音节词二选一）/⑤（文具水果分类）上线，与 M7/M8 一起在所有场次出现。
-     12 题场：旧5类 2/2/2/1/1=8 + 新4题型各1=4 → 12；
-     10 题场：旧5类 2/1/1/1/1=6 + 新4题型各1=4 → 10。总题数不变。 */
-  const withNew = true;
+  /* v3.56.6：三大辨析题（① 音节分类 / ② 声母辨析 / ③ 韵母辨析）由各 2 题压到各 1 题，
+     名额让给更贴卷面、也更常错的题型：
+       12 题场（道馆）= 五类各1（5）+ M7 音节分解×2 + M8 字母顺序×1 + 音节词二选一×2 + 文具水果分类×2 = 12
+       10 题场（日常）= 五类各1（5）+ M7 音节分解×2 + M8 字母顺序×1 + 音节词二选一×1 + 文具分类×1 = 10
+     每道题带 type（题型标签），道馆按它排序：先把每种题型各放一道，重复的排到最后一轮。 */
   const extra = Math.max(0, n - 12);
-  const base = n >= 12 ? [2,2,2,1,1] : [2,1,1,1,1];
+  const base = [1,1,1,1,1];
   const cnt = i => base[i] + (i < extra ? 1 : 0);
   const qs = [];
   const usedPrompt = new Set();
@@ -5605,54 +5606,60 @@ function buildChineseQs(n = 10){
     if (usedPrompt.has(q.prompt)) return false;
     usedPrompt.add(q.prompt); qs.push(q); return true;
   }
-  /* ① 音节分类 2 题：给一个音节，判断属于声母/韵母/整体认读哪一类 */
+  /* ① 音节分类 1 题：给一个音节，判断属于声母/韵母/整体认读哪一类 */
   const cats = [{n:"声母",a:SHENGMU},{n:"韵母",a:YUNMU},{n:"整体认读音节",a:ZHENGTI}];
   for (let k=0;k<cnt(0);k++){
     let q;
     do {
       const c = pick(cats,1)[0], item = pick(c.a,1)[0];
-      q = { id:"ywc"+k, prompt:`「${item[0]}」属于哪一类？`, sub:`例字：${item[1]}`,
+      q = { id:"ywc"+k, type:"yw-cat", prompt:`「${item[0]}」属于哪一类？`, sub:`例字：${item[1]}`,
         speakText:item[1], options:shuffle(cats.map(x=>x.n)), answer:c.n };
     } while(!addQ(q));
   }
-  /* ② 声母辨析 2 题：形近/平翘舌声母，配例字朗读 */
+  /* ② 声母辨析 1 题：形近/平翘舌声母，配例字朗读 */
   for (let k=0;k<cnt(1);k++){
     let q;
     do {
       const o = pick(YW_SM_CONFUSE,1)[0];
-      q = { id:"yws"+k, prompt:`哪个是「${o.ch}」的声母？`, speakText:o.ch,
+      q = { id:"yws"+k, type:"yw-sm", prompt:`哪个是「${o.ch}」的声母？`, speakText:o.ch,
         options:shuffle([...o.opts]), answer:o.answer };
     } while(!addQ(q));
   }
-  /* ③ 韵母辨析 2 题：ui/iu、ei/ie、前鼻/后鼻 */
+  /* ③ 韵母辨析 1 题：ui/iu、ei/ie、前鼻/后鼻 */
   for (let k=0;k<cnt(2);k++){
     let q;
     do {
       const o = pick(YW_YM_CONFUSE,1)[0];
-      q = { id:"ywm"+k, prompt:`哪个是「${o.ch}」的韵母？`, speakText:o.ch,
+      q = { id:"ywm"+k, type:"yw-ym", prompt:`哪个是「${o.ch}」的韵母？`, speakText:o.ch,
         options:shuffle([...o.opts]), answer:o.answer };
     } while(!addQ(q));
   }
-  /* ④ 四字词语填空 2 题：同音字干扰是刻意的，靠词语语境定答案 */
+  /* ④ 四字词语填空 1 题：同音字干扰是刻意的，靠词语语境定答案 */
   for (let k=0;k<cnt(3);k++){
     let q;
     do {
       const o = pick(YW_IDIOMS,1)[0];
-      q = { id:"ywi"+k, prompt:o.q, options:shuffle([...o.opts]), answer:o.answer };
+      q = { id:"ywi"+k, type:"yw-idiom", prompt:o.q, options:shuffle([...o.opts]), answer:o.answer };
     } while(!addQ(q));
   }
-  /* ⑤ 减一笔 2 题：减一笔的结果唯一，避免「加一笔」多解争议 */
+  /* ⑤ 减一笔 1 题：减一笔的结果唯一，避免「加一笔」多解争议 */
   for (let k=0;k<cnt(4);k++){
     let q;
     do {
       const o = pick(YW_MINUS_STROKE,1)[0];
-      q = { id:"ywd"+k, prompt:o.q, options:shuffle([...o.opts]), answer:o.answer };
+      q = { id:"ywd"+k, type:"yw-stroke", prompt:o.q, options:shuffle([...o.opts]), answer:o.answer };
     } while(!addQ(q));
   }
-  /* v3.56.0：四个新题型——M7 音节分解 / M8 字母顺序 / ③ 看音节词二选一 / ⑤ 文具水果分类，所有场次 */
-  if (withNew){
-    qs.push(makeSplitQ(), makeLetterOrderQ(), makeSyllableChoiceQ(), makeWordCategoryQ());
-  }
+  /* v3.56.6：M7 音节分解两场次都出 2 题；M8 字母顺序 1 题；音节词二选一 / 文具水果分类
+     12 题场各 2 题、10 题场各 1 题。
+     逐个 addQ 去重：同一场里抽到同一个字/同一张图，会出现两道一模一样的题。 */
+  const pushNoDup = (fn, times) => {
+    for (let k=0;k<times;k++){ let q; do { q = fn(); } while(!addQ(q)); }
+  };
+  pushNoDup(makeSplitQ, 2);
+  pushNoDup(makeLetterOrderQ, 1);
+  pushNoDup(makeSyllableChoiceQ, n >= 12 ? 2 : 1);
+  pushNoDup(makeWordCategoryQ, n >= 12 ? 2 : 1);
   shuffle(qs);
   return qs;
 }
@@ -5701,7 +5708,7 @@ function makeShapeCountQ(i){
   const cells=[]; for (let t=0;t<2;t++) for (let n=0;n<counts[t];n++) cells.push(two[t].key);
   shuffle(cells);
   const fig = `<div class="shape-fig">${cells.map(k=>shapeSvg(k)).join("")}</div>`;
-  return { id:"ex_g"+i, prompt:`${fig}<div class="shape-q">图中有几个${two[target].name}？</div>`,
+  return { id:"ex_g"+i, type:"m-ex-shape", prompt:`${fig}<div class="shape-q">图中有几个${two[target].name}？</div>`,
     promptClass:"shape", answerMode:"input", answer:counts[target],
     explain:`图里有 ${counts[0]} 个${two[0].name}、${counts[1]} 个${two[1].name}，所以${two[target].name}有 ${counts[target]} 个。` };
 }
@@ -5726,7 +5733,7 @@ function buildG1ExamQs(n = 10){
     let q;
     do {
       const ones = rnd(1,9), n = 10 + ones;
-      q = { id:"ex_a"+k, prompt:`1 个十和 ${ones} 个一合起来是几？`, answerMode:"input", answer:n };
+      q = { id:"ex_a"+k, type:"m-ex-tens", prompt:`1 个十和 ${ones} 个一合起来是几？`, answerMode:"input", answer:n };
     } while(!addQ(q));
   }
   /* ② 算式比大小（三选一，不用数字键盘） */
@@ -5735,7 +5742,7 @@ function buildG1ExamQs(n = 10){
     do {
       const a=rnd(2,9), b=rnd(2,9), c=rnd(2,9), d=rnd(2,9);
       const L=a+b, R=c+d, ans = L>R?">" : L<R?"<" : "=";
-      q = { id:"ex_b"+k, prompt:`${a} + ${b}　○　${c} + ${d}`, options:[">","<","="], answer:ans };
+      q = { id:"ex_b"+k, type:"m-ex-cmp", prompt:`${a} + ${b}　○　${c} + ${d}`, options:[">","<","="], answer:ans };
     } while(!addQ(q));
   }
   /* ③ 括号填数：日常 2 题，12 题场 1 题（让位给新题型） */
@@ -5743,25 +5750,25 @@ function buildG1ExamQs(n = 10){
     let q;
     do {
       const total = rnd(6,10), part = rnd(1,total-1);
-      q = { id:"ex_c"+k, prompt:`（  ）+ ${part} = ${total}`, answerMode:"input", answer:total-part };
+      q = { id:"ex_c"+k, type:"m-ex-paren", prompt:`（  ）+ ${part} = ${total}`, answerMode:"input", answer:total-part };
     } while(!addQ(q));
   }
   /* ④ 找规律 1 题：控制末项 ≤ 20，一年级上范围（让位给图形计数） */
   {
     const step = rnd(1,4), start = rnd(1,3);
     const seq = [start, start+step, start+2*step, start+3*step];
-    questions.push({ id:"ex_d0", prompt:`${seq.join("，")}，（  ）`, answerMode:"input", answer:start+4*step });
+    questions.push({ id:"ex_d0", type:"m-ex-seq", prompt:`${seq.join("，")}，（  ）`, answerMode:"input", answer:start+4*step });
   }
   /* ⑤⑥⑦ 12 题场保留排队+图形；日常 10 题场三者轮换其一，给 4 道新题腾名额 */
   const dailyPick = daily ? pick([0,1,2],1)[0] : -1;
   if (!daily || dailyPick === 0){
     const before=rnd(3,7), after=rnd(2,6);
-    questions.push({ id:"ex_e", prompt:`小朋友排队，小明前面有 ${before} 人，后面有 ${after} 人，一共有几人？`, promptClass:"small", sub:"排队问题：别忘了算上小明自己", answerMode:"input", answer:before+after+1 });
+    questions.push({ id:"ex_e", type:"m-ex-queue", prompt:`小朋友排队，小明前面有 ${before} 人，后面有 ${after} 人，一共有几人？`, promptClass:"small", sub:"排队问题：别忘了算上小明自己", answerMode:"input", answer:before+after+1 });
   }
   if (!daily || dailyPick === 1) questions.push(makeShapeCountQ(0));
   if (daily && dailyPick === 2){
     const a=rnd(5,9), b=rnd(11-a,9);
-    questions.push({ id:"ex_f", prompt:`${a} + ${b} = ?`, answerMode:"input", answer:a+b, guide:carryGuideOf(a,b) });
+    questions.push({ id:"ex_f", type:"m-ex-carry", prompt:`${a} + ${b} = ?`, answerMode:"input", answer:a+b, guide:carryGuideOf(a,b) });
   }
   /* v3.54.5：数学新题型 M1 一图四式 / M2 大括号列式 / M4 连加连减 / M6 补画凑数——所有场次 */
   if (withNew){
@@ -5780,6 +5787,7 @@ function makeFourEqQ(a, b){
   const t = a + b;
   return {
     id: "feq_" + a + "_" + b,
+    type: "m-ex-foure",
     prompt: "看图填数，写出四道算式",
     answerMode: "fourEq",
     parts: { a, b, total: t },
@@ -5815,6 +5823,7 @@ function makeBraceQ(){
           explain:"从总数里去掉一部分，求剩下的用减法。" };
   }
   q.id="ex_brace_"+Math.random().toString(36).slice(2,7);
+  q.type="m-ex-brace";
   q.sub=""; q.answer=`${q.eq.a}${q.eq.op}${q.eq.b}=${q.eq.c}`;
   q.answerMode="eq";
   return q;
@@ -5824,7 +5833,7 @@ function makeChainQ(){
   let a,b,c,ans,sym;
   if (Math.random()<0.5){ a=rnd(2,7); b=rnd(1,6); c=rnd(1,a+b-1); ans=a+b-c; sym=`${a} + ${b} − ${c}`; }
   else { a=rnd(6,12); b=rnd(1,a-1); c=rnd(1,6); ans=a-b+c; sym=`${a} − ${b} + ${c}`; }
-  return { id:"ex_chain_"+Math.random().toString(36).slice(2,7),
+  return { id:"ex_chain_"+Math.random().toString(36).slice(2,7), type:"m-ex-chain",
     prompt:`${sym} = ?`, sub:"从左往右一步一步算",
     answerMode:"input", answer:ans,
     speakText:`${sym.replace("+","加").replace("−","减")}，等于几？`,
@@ -5834,7 +5843,7 @@ function makeChainQ(){
 function makeBuHuaQ(){
   const have=rnd(2,6), total=have+rnd(2,5);
   const dots=Array.from({length:have},()=>"○").join("");
-  return { id:"ex_buhua_"+Math.random().toString(36).slice(2,7),
+  return { id:"ex_buhua_"+Math.random().toString(36).slice(2,7), type:"m-ex-draw",
     prompt:`已经画了 ${dots}，再画几个就是 ${total} 个？`,
     promptClass:"small",
     sub:`${have} + （  ） = ${total}`,
@@ -5867,7 +5876,7 @@ function splitBuild(sm,ym,full,zi,rule){
   let explain = `${sm} 和 ${ym} 拼成 ${full}。`;
   if (rule==="drop") explain += ` j q x 后面的 ü 要去掉两点，写成 ${sm}${ym.replace("ü","u")}。`;
   else if (rule==="keep") explain += ` n l 后面的 ü 两点要保留，写成 ${sm}${ym}，不能写成 ${sm}${ym.replace("ü","u")}。`;
-  return { id:"ex_split_"+Math.random().toString(36).slice(2,7),
+  return { id:"ex_split_"+Math.random().toString(36).slice(2,7), type:"yw-split",
     prompt:`「${zi} ${full}」是由 ${sm} 和哪个韵母拼成的？`,
     answerMode:"letter", answer:ym,
     bank:"yunmu",   // 给完整韵母表，不是 4 个干扰项——真卷是孩子自己写，不给选项
@@ -5888,7 +5897,7 @@ function makeLetterOrderQ(){
   const shown=win.map((x,i)=>i===gap?"（  ）":x).join("　");
   const ans=win[gap];
   const bankKey = seg.name==="声母" ? "shengmu" : seg.name==="单韵母" ? "danyunmu" : "fuyunmu";
-  return { id:"ex_letter_"+Math.random().toString(36).slice(2,7),
+  return { id:"ex_letter_"+Math.random().toString(36).slice(2,7), type:"yw-letter",
     prompt:`按${seg.name}顺序填：${shown}`, answerMode:"letter", answer:ans,
     bank:bankKey,   // 完整字母表，不是 4 个干扰项
     speakText:`按${seg.name}顺序，空格里应该是哪个字母？`,
@@ -5921,7 +5930,7 @@ function buildG1Qs(n = 10){
     let q;
     do {
       const total = rnd(6,10), part = rnd(1,total-1), ans = total - part;
-      q = { id:"g1a"+k, prompt:`（  ）和 ${part} 组成 ${total}`, answerMode:"input", answer:ans };
+      q = { id:"g1a"+k, type:"m-g1-decomp", prompt:`（  ）和 ${part} 组成 ${total}`, answerMode:"input", answer:ans };
     } while(!addQ(q));
   }
   // ② 20 以内进位加法：个位相加满十，如 9 + 6（和恒在 11~18，必有进位）
@@ -5929,7 +5938,7 @@ function buildG1Qs(n = 10){
     let q;
     do {
       const a = rnd(5,9), b = rnd(11-a,9), ans = a + b;
-      q = { id:"g1b"+k, prompt:`${a} + ${b} = ?`, answerMode:"input", answer:ans, guide:carryGuideOf(a,b) };
+      q = { id:"g1b"+k, type:"m-g1-carry", prompt:`${a} + ${b} = ?`, answerMode:"input", answer:ans, guide:carryGuideOf(a,b) };
     } while(!addQ(q));
   }
   // ③ 20 以内退位减法（3 题）：个位不够减，如 13 − 8（被减数个位恒小于减数，必退位）
@@ -5937,18 +5946,18 @@ function buildG1Qs(n = 10){
     let q;
     do {
       const a = rnd(11,18), ones = a % 10, b = rnd(ones+1,9), ans = a - b;
-      q = { id:"g1c"+k, prompt:`${a} − ${b} = ?`, answerMode:"input", answer:ans, guide:borrowGuideOf(a,b) };
+      q = { id:"g1c"+k, type:"m-g1-borrow", prompt:`${a} − ${b} = ?`, answerMode:"input", answer:ans, guide:borrowGuideOf(a,b) };
     } while(!addQ(q));
   }
   // ④ 凑十法（1 题）：9 + 5 = 10 + （  ），答案是从 5 里分出 1 之后剩下的 4
   {
     const a = 9, b = rnd(3,8), ans = b - 1;
-    questions.push({ id:"g1d", prompt:`${a} + ${b} = 10 + （  ）`, sub:"凑十法：先凑成 10，再加剩下的", answerMode:"input", answer:ans });
+    questions.push({ id:"g1d", type:"m-g1-ten", prompt:`${a} + ${b} = 10 + （  ）`, sub:"凑十法：先凑成 10，再加剩下的", answerMode:"input", answer:ans });
   }
   // ⑤ 比多少（1 题）
   {
     const a = rnd(11,19), b = rnd(2,9), ans = a - b;
-    questions.push({ id:"g1e", prompt:`小明有 ${a} 颗糖，小红有 ${b} 颗，小明比小红多几颗？`, promptClass:"small", answerMode:"input", answer:ans, guide:borrowGuideOf(a,b) });
+    questions.push({ id:"g1e", type:"m-g1-diff", prompt:`小明有 ${a} 颗糖，小红有 ${b} 颗，小明比小红多几颗？`, promptClass:"small", answerMode:"input", answer:ans, guide:borrowGuideOf(a,b) });
   }
   shuffle(questions);                          // 打乱知识点顺序，避免同类型连排
   return questions;
@@ -5975,7 +5984,8 @@ function buildBasicQs(diff, n = 10){
     }
     const p = `${a} ${op} ${b} = ?`;
     if(used.has(p)) continue; used.add(p);
-    questions.push({ id:"m"+questions.length, prompt:p, answerMode:"input", answer:ans, guide });
+    questions.push({ id:"m"+questions.length, type: diff==="mul"?"m-mul" : diff==="div"?"m-div" : op==="+"?"m-add" : "m-sub",
+      prompt:p, answerMode:"input", answer:ans, guide });
   }
   return questions;
 }
@@ -7079,7 +7089,38 @@ function gymHome(){
   $("#gymLater").addEventListener("click", ()=>{ sfx.click(); closeDialog(); });
 }
 
-/* 组卷：数学 12（按当前档位）+ 语文 12，混排打散，并统一重编 id 防两科撞号 */
+/* 组卷：数学 12（按当前档位）+ 语文 12，按题型排布，并统一重编 id 防两科撞号 */
+/* v3.56.6：道馆答对 20 题就通关，第 21~24 题孩子根本看不到 —— 纯随机排的话，
+   新题型有概率整场都藏在尾部，白做了。所以改成「按题型排布」：
+   ① 每科内部先按 q.type 轮转发牌：第一轮每种题型各一道，重复出来的题自然落到后面；
+   ② 两科再交替合并，避免出现一长串同类题（basic 档数学只有加减两种题型，否则会连出 10 道算式）。
+   结果：一年级专项/试卷专练的前 20 题能覆盖全部题型，最后 4 题基本都是重复题型。 */
+function arrangeForGym(qs){
+  const bySubject = ["math", "chinese"].map(subject => {
+    const list = qs.filter(q => q.subject === subject);
+    const groups = new Map();
+    for (const q of list){
+      const k = q.type || "other";
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(q);
+    }
+    const ordered = [];
+    while (ordered.length < list.length){
+      for (const k of shuffle([...groups.keys()])){
+        const g = groups.get(k);
+        if (g.length) ordered.push(g.shift());
+      }
+    }
+    return ordered;
+  });
+  const [m, c] = bySubject;
+  const merged = [];
+  for (let i = 0; i < Math.max(m.length, c.length); i++){
+    if (i < m.length) merged.push(m[i]);
+    if (i < c.length) merged.push(c[i]);
+  }
+  return merged;
+}
 function gymQuestions(){
   const diff = state.mathDiff || "10";
   let math;
@@ -7087,13 +7128,12 @@ function gymQuestions(){
   else if (diff === "g1exam") math = buildG1ExamQs(12);
   else math = buildBasicQs(diff, 12);
   const chin = buildChineseQs(12);
-  /* subject 只用于统计/测试，引擎不认识也无害 */
-  let qs = [
+  /* subject 只用于统计/测试与上面的排序，引擎不认识也无害 */
+  const qs = [
     ...math.slice(0, 12).map(q => Object.assign({}, q, { subject: "math" })),
     ...chin.slice(0, 12).map(q => Object.assign({}, q, { subject: "chinese" }))
   ];
-  shuffle(qs);
-  return qs.map((q, i) => Object.assign({}, q, { id: "gym" + i }));
+  return arrangeForGym(qs).map((q, i) => Object.assign({}, q, { id: "gym" + i }));
 }
 
 /* ==================== 道馆对战场景（v3.53.0） ====================
