@@ -3237,7 +3237,7 @@ function clearStoredToken(){
   try { if (window.PokeBridge && window.PokeBridge.saveToken) window.PokeBridge.saveToken(""); } catch(e){}
 }
 function cloudLoggedIn(){ return !!getStoredToken(); }
-const APP_VERSION = "v3.56.7";  // 改版时同步更新此值，家长设置面板底部显示，便于确认线上版本
+const APP_VERSION = "v3.56.8";  // 改版时同步更新此值，家长设置面板底部显示，便于确认线上版本
 /* v3.50.7：整数构建号，是 APK versionCode 的唯一真相源（build.gradle 从这里读）。
    规则：只有「原生代码 / manifest / 资源」变了才 +1；纯网页改动不要动它，
    否则会误报「有新版本」，让孩子白下一次 APK。 */
@@ -3992,10 +3992,10 @@ function topToast(msg){
 
 /* ==================== 5. 每日任务区（逻辑保持原样） ==================== */
 const TASKS = [
-  { key:"pinyin",  cls:"pinyin",  icon:"🔤", name:"拼音乐园", desc:"选音节 ・ 自己拼读 10 题" },
-  { key:"math",    cls:"math",    icon:"🔢", name:"数学闯关", desc:"键盘输入答案 · 10 题" },
+  { key:"pinyin",  cls:"pinyin",  icon:"🔤", name:"拼音乐园", desc:"" },   // v3.56.8：卡片小字精简，标题下不再显示说明
+  { key:"math",    cls:"math",    icon:"🔢", name:"数学闯关", desc:"" },
   { key:"hanzi",   cls:"hanzi",   icon:"✍️", name:"识字达人", desc:"认一认 10 个汉字" },
-  { key:"chinese", cls:"chinese", icon:"📚", name:"语文", desc:"一年级试卷专练 ・ 10 题" },
+  { key:"chinese", cls:"chinese", icon:"📚", name:"语文", desc:"一年级专练" },
   { key:"poem",    cls:"poem",    icon:"📜", name:"古诗小舟", desc:"背一背填一填" },
   { key:"english", cls:"english", icon:"📖", name:"英语 RAZ", desc:"今日阅读打卡" },
   { key:"writing", cls:"writing", icon:"✏️", name:"写字练习", desc:"今日练字打卡" }
@@ -4020,6 +4020,21 @@ function nextCustomKey(){
    提前执行会触发 TDZ ReferenceError，被 catch 吞掉后存档被当成空档（v3.44.7） */
 let state = loadState();
 if (state.name === "小宝"){ state.name = "苏打"; saveState(); }   // 默认名字由「小宝」改为「苏打」（仅影响仍用旧默认名的存档）
+/* v3.56.8：主页卡片小字精简——拼音乐园/数学闯关的说明整条去掉，语文只留「一年级专练」。
+   老存档的 state.taskModules 里存着旧文案（模块管理是持久化的），这里做一次性对齐；
+   家长自己改过小字的（不含下面这些旧文案关键词）一律不动。
+   护栏：stateLoadFailed 时只改内存不写盘，避免空档覆盖真档（v3.44.8）。 */
+(function tidyModuleDescs(){
+  if (!Array.isArray(state.taskModules)) return;
+  let changed = false;
+  state.taskModules.forEach(m => {
+    const d = m.desc || "";
+    if (m.key === "pinyin" && /自己拼读|选音节/.test(d)){ m.desc = ""; changed = true; }
+    else if (m.key === "math" && /键盘输入答案/.test(d)){ m.desc = ""; changed = true; }
+    else if (m.key === "chinese" && /一年级试卷专练/.test(d)){ m.desc = "一年级专练"; changed = true; }
+  });
+  if (changed && !stateLoadFailed) saveState();
+})();
 function renderTasks(){
   const g = $("#taskGrid"); g.innerHTML = "";
   const tl = taskList();   // v3.49.0：动态模块表
