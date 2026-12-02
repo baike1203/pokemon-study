@@ -88,7 +88,7 @@ public class MainActivity extends Activity {
     private static final long SPLASH_MIN_MS = 600;    // 最短展示：缓存秒开时别一闪而过
     private static final long SLOW_HINT_MS  = 6000;   // 6 秒未就绪 → 提示网络慢
     private static final long OFFLINE_MS    = 12000;  // 12 秒未就绪 → 强制切离线，别让孩子无限等
-    private static final int  SPLASH_BALL_DP = 120;   // 精灵球直径（与 splash_window.xml 保持一致）
+    private static final int  SPLASH_BALL_DP = 120;   // 精灵球直径上限；窄屏/手机横屏会自动缩小（v3.57.0）
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -97,7 +97,22 @@ public class MainActivity extends Activity {
 
         float density = getResources().getDisplayMetrics().density;
         int unit = Math.max(1, (int) (density + 0.5f));          // 1dp ≈ 几 px
-        int ballPx = (int) (SPLASH_BALL_DP * density + 0.5f);
+        /* v3.57.0：启动页尺寸改为按屏幕自适应。
+           手机横屏可用高度只有约 360dp，原来「固定 120dp 球 + 40sp 标题（8 个字 ≈ 320dp）」
+           会把标题挤成两行（「宝可梦学习工」/「作台」），并压到最下方的网址上 —— 家长反馈的字重叠。
+           这里把短边当可用高度、长边当可用宽度，横竖屏都能算出合适尺寸；
+           球的居中规则不变（仍以屏幕中心定位），缩小后不会和多行文字抢空间。 */
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        float shortSideDp = Math.min(dm.widthPixels, dm.heightPixels) / density;
+        float longSideDp  = Math.max(dm.widthPixels, dm.heightPixels) / density;
+        // 球：竖向紧张时缩小，最低 56dp，别小到看不出是精灵球
+        // （0.22 而非 0.24：手机横屏时给「标题 + 状态行」多留约 4dp，避免和底部网址挤在一起）
+        float ballDp = Math.min(SPLASH_BALL_DP, Math.max(56f, shortSideDp * 0.22f));
+        int ballPx = (int) (ballDp * density + 0.5f);
+        // 标题：「宝可梦学习工作台」共 8 个字，必须单行 —— 先按可用宽度定字号，再被高度上限压一次
+        float titleSp = Math.min(40f, (longSideDp - 40f) / 8f * 0.94f);
+        titleSp = Math.min(titleSp, Math.max(20f, shortSideDp * 0.085f));
+        float statusSp = Math.min(21f, Math.max(15f, shortSideDp * 0.05f));
 
         FrameLayout root = new FrameLayout(this);
         int bg = Color.parseColor("#FFF7E6");   // 方案 A：与 App 内首页同色，淡出时不跳色
@@ -110,8 +125,9 @@ public class MainActivity extends Activity {
         root.addView(webView, lp);
 
         // ---- 应用内启动页 ----
-        // 用 RelativeLayout 让精灵球「精确居中」：与 splash_window.xml 里的球位置完全一致，
-        // 否则从冷启动窗口切到应用内时，球会往上跳一下。
+        // v3.57.0：冷启动窗口已改成纯米黄、不再放图标，所以这里不必再和 splash_window.xml
+        // 对齐球的位置（原来那套「防切换时球往上跳」的约束已随图标一起取消），
+        // 球直接居中、淡入即可。
         RelativeLayout splash = new RelativeLayout(this);
         splash.setBackgroundColor(bg);
 
@@ -132,32 +148,36 @@ public class MainActivity extends Activity {
         TextView title = new TextView(this);
         title.setText("宝可梦学习工作台");
         title.setTextColor(Color.parseColor("#7A4E1E"));
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 40);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, titleSp);
         title.setTypeface(null, Typeface.BOLD);
         title.setGravity(Gravity.CENTER);
+        title.setSingleLine(true);            // v3.57.0：字号已按宽度算好，强制单行，绝不换行压到网址上
+        title.setIncludeFontPadding(false);   // 去掉字体默认上下留白，省出竖向空间
         texts.addView(title);
 
         splashStatus = new TextView(this);
         splashStatus.setText("⚡ 正在准备今天的冒险…");
         splashStatus.setTextColor(Color.parseColor("#B08A55"));
-        splashStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21);
+        splashStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, statusSp);
         splashStatus.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams stlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        stlp.topMargin = 16 * unit;
+        stlp.topMargin = 12 * unit;
         texts.addView(splashStatus, stlp);
 
         RelativeLayout.LayoutParams tlp = new RelativeLayout.LayoutParams(
                 RelativeLayout.LayoutParams.WRAP_CONTENT, RelativeLayout.LayoutParams.WRAP_CONTENT);
         tlp.addRule(RelativeLayout.CENTER_HORIZONTAL);
         tlp.addRule(RelativeLayout.BELOW, 1);
-        tlp.topMargin = 30 * unit;
+        tlp.addRule(RelativeLayout.ABOVE, 2);   // v3.57.0：给底部网址让位，任何屏幕比例下都不会互相压住
+        tlp.topMargin = 12 * unit;
         splash.addView(texts, tlp);
 
         // v3.56.5：启动页最下方常驻页面网址，方便在别的设备（电脑/手机）打开同一份 App。
         // 只做展示，不设点击 —— 启动页只停留 1~2 秒，点也点不到；
         // bottomMargin 留 26dp，避开手势条的边缘热区。
         TextView splashUrl = new TextView(this);
+        splashUrl.setId(2);                       // v3.57.0：给上面 texts 的 ABOVE 约束当锚点
         splashUrl.setText("https://pokemon-study.pages.dev/");
         splashUrl.setTextColor(Color.parseColor("#966F3C"));
         splashUrl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
@@ -207,6 +227,10 @@ public class MainActivity extends Activity {
 
         // 精灵球呼吸：1.0 ↔ 1.07，1.4 秒一来回，缓入缓出。
         // 不用进度条——真实加载时长未知，假进度条反而让孩子等得焦躁。
+        // v3.57.0：冷启动窗口已改成纯米黄（去掉了方形图标），所以这里让球淡入 260ms，
+        // 观感是「米黄底 → 精灵球浮现」，而不是球突然蹦出来。
+        ball.setAlpha(0f);
+        ball.animate().alpha(1f).setDuration(260).start();
         breathX = ObjectAnimator.ofFloat(ball, View.SCALE_X, 1.0f, 1.07f);
         breathY = ObjectAnimator.ofFloat(ball, View.SCALE_Y, 1.0f, 1.07f);
         AccelerateDecelerateInterpolator ease = new AccelerateDecelerateInterpolator();

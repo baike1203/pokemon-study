@@ -12,10 +12,11 @@
         <item name="android:windowBackground">@drawable/splash_window</item>
 
         <!-- ② Android 12+ 系统强制 SplashScreen：targetSdk 34 必生效。
-             不配就是「默认底色 + launcher 图标被圆形遮罩切掉四角」，还会和应用内启动页叠成两层。
-             以下为 framework 属性（API 31+），低版本设备自动忽略，无需 values-v31。 -->
+             v3.57.0：改用透明占位图 —— 家长反馈方形图标难看，冷启动改为纯米黄底，
+             球交给应用内启动页淡入，不再出现「黑方块 + 圆球」的方图。
+             注意不能删这一行：删了系统会回落到 android:icon（方形 launcher 图），反而更丑。 -->
         <item name="android:windowSplashScreenBackground">@color/splash_bg</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_splash_ball</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>
         <item name="android:windowSplashScreenIconBackgroundColor">@color/splash_bg</item>
         <!-- 系统 splash 不额外延时（上限 1000ms），尽快交给应用内启动页，避免两层各停一次 -->
         <item name="android:windowSplashScreenAnimationDuration">0</item>
